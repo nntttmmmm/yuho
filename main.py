@@ -15,12 +15,12 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL")
 
 PROCESSED_DOCS_FILE = "processed_docs.json"
-BATCH_LIMIT = 10
+BATCH_LIMIT = 20
 SLEEP_SECONDS = 5
 
 JST = timezone(timedelta(hours=9))
 
-# ①〜⑨ の提出時刻枠（開始時刻以上〜終了時刻未満）
+# ①〜⑩ の提出時刻枠（開始時刻以上〜終了時刻未満／⑩は19:00〜24:00）
 TIME_SLOTS = [
     ("① 06:00〜10:00", (6, 0), (10, 0)),
     ("② 10:00〜11:00", (10, 0), (11, 0)),
@@ -31,6 +31,7 @@ TIME_SLOTS = [
     ("⑦ 15:00〜16:00", (15, 0), (16, 0)),
     ("⑧ 16:00〜17:00", (16, 0), (17, 0)),
     ("⑨ 17:00〜19:00", (17, 0), (19, 0)),
+    ("⑩ 19:00〜24:00", (19, 0), (24, 0)),
 ]
 
 
@@ -128,7 +129,7 @@ def format_submit_datetime(submit_dt_str):
 
 
 def get_current_slot(now_jst=None):
-  """現在時刻（JST）に対応する ①〜⑨ の時間帯枠を返す。対象外は None。"""
+  """現在時刻（JST）に対応する ①〜⑩ の時間帯枠を返す。対象外は None。"""
   if now_jst is None:
     now_jst = datetime.now(JST)
   hm = (now_jst.hour, now_jst.minute)
@@ -176,7 +177,7 @@ def get_edinet_documents(target_date=None):
         })
     return target_docs
   except Exception as e:
-    print(f"EDINET API取得エラー: {e}")
+    print(f"EDINET API取得エラー ({date_str}): {e}")
     return []
 
 
@@ -308,7 +309,7 @@ def main():
 
   slot_info = get_current_slot(now_jst)
   if slot_info is None:
-    print("対象時間帯枠（06:00〜19:00）外のため終了します（通知なし）")
+    print("対象時間帯枠（06:00〜24:00）外のため終了します（通知なし）")
     return
 
   slot_label, start_hm, end_hm = slot_info
@@ -333,7 +334,7 @@ def main():
 
   print(
       f"[{slot_label}] 本日の有報全体: {len(all_docs)}件 / 当該枠該当:"
-      f" {len(slot_docs)}件 / 未処理: {len(unprocessed_docs)}件 / 今回処理:"
+      f" {len(slot_docs)}件 / 未処理: {len(unprocessed_docs)}件 / 今回処理（上限{BATCH_LIMIT}件）:"
       f" {len(target_docs)}件"
   )
 
