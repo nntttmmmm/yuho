@@ -2,7 +2,8 @@ name: Check EDINET Reports
 
 on:
   schedule:
-    - cron: '30 15 * * *' # 毎日日本時間深夜0時半などに実行（UTC 15:30）
+    # 毎日 JST 06:00〜19:00 まで1時間ごと（UTC 21:00 および 00:00〜10:00）
+    - cron: '0 21,0-10 * * *'
   workflow_dispatch: # 手動でもいつでもテスト実行できるようにするボタン
 
 jobs:
