@@ -202,6 +202,7 @@ def fetch_mda_order_backlog_excerpt(doc_id, max_chars=12000):
       print(f"書類取得エラー ({doc_id}, type={doc_type}): {e}")
 
   if not content:
+    print(f"[DEBUG] excerpt_len=0 reason=no_content doc_id={doc_id}")
     return ""
 
   texts = []
@@ -226,6 +227,10 @@ def fetch_mda_order_backlog_excerpt(doc_id, max_chars=12000):
 
   full_text = "\n".join(texts)
   if not full_text or "受注残高" not in full_text:
+    print(
+        f"[DEBUG] excerpt_len=0 reason=no_keyword"
+        f" full_len={len(full_text)} doc_id={doc_id}"
+    )
     return ""
 
   mda_patterns = [
@@ -245,14 +250,19 @@ def fetch_mda_order_backlog_excerpt(doc_id, max_chars=12000):
   if idx != -1:
     begin = max(0, idx - 3000)
     end = min(len(mda_section), idx + 9000)
-    return mda_section[begin:end][:max_chars]
+    excerpt = mda_section[begin:end][:max_chars]
+    print(f"[DEBUG] excerpt_len={len(excerpt)} source=mda doc_id={doc_id}")
+    return excerpt
 
   idx_all = full_text.find("受注残高")
   if idx_all != -1:
     begin = max(0, idx_all - 3000)
     end = min(len(full_text), idx_all + 9000)
-    return full_text[begin:end][:max_chars]
+    excerpt = full_text[begin:end][:max_chars]
+    print(f"[DEBUG] excerpt_len={len(excerpt)} source=full doc_id={doc_id}")
+    return excerpt
 
+  print(f"[DEBUG] excerpt_len=0 reason=not_found doc_id={doc_id}")
   return ""
 
 
@@ -279,12 +289,17 @@ def has_order_backlog_in_mda(filer_name, submit_dt, excerpt_text):
 {excerpt_text}
 """
 
-  response = client.models.generate_content(
-      model="gemini-3.5-flash-lite",
-      contents=prompt,
-  )
-  answer = (response.text or "").strip()
-  return answer.startswith("あり")
+  try:
+    response = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=prompt,
+    )
+    answer = (response.text or "").strip()
+    print(f"[DEBUG] gemini_answer={answer!r} filer={filer_name}")
+    return answer.startswith("あり")
+  except Exception as e:
+    print(f"[DEBUG] gemini_error={e} filer={filer_name}")
+    return False
 
 
 def send_discord_notification(message):
@@ -293,7 +308,12 @@ def send_discord_notification(message):
     print("DISCORD_WEBHOOK_URL が未設定のためDiscord通知をスキップします")
     return False
   try:
-    res = requests.post(DISCORD_WEBHOOK_URL, json={"content": message}, timeout=20)
+    res = requests.post(
+        DISCORD_WEBHOOK_URL, json={"content": message}, timeout=20
+    )
+    print(
+        f"[DEBUG] discord_status={res.status_code} body={res.text[:200]!r}"
+    )
     return res.status_code < 400
   except Exception as e:
     print(f"Discord通知エラー: {e}")
